@@ -275,6 +275,13 @@ function AgentClient({ appConfig }: EmbedFixedAgentClientProps) {
   useRpcMethod({
     room,
     popupOpen,
+    methodName: "close_cart",
+    handler: rpcHandlers.close_cart,
+  });
+
+  useRpcMethod({
+    room,
+    popupOpen,
     methodName: "checkout",
     handler: rpcHandlers.checkout,
   });

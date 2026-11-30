@@ -149,5 +149,28 @@ export function useDOMChangeDetection({
       window.removeEventListener("iframe-dom-updated", handleIframeDOMUpdated);
     };
   }, [room, popupOpen]);
+
+  // Explicit force-dom-sync hook (used by RPCs like close_cart that must always send fresh dom_elements)
+  useEffect(() => {
+    if (!popupOpen) return;
+
+    const handleForceDomSync = () => {
+      lastIframeDomHashRef.current = "";
+      if (
+        typeof window !== "undefined" &&
+        window.__iframeMode &&
+        typeof window.__requestParentDOM === "function"
+      ) {
+        window.__requestParentDOM();
+      } else if (room.state === "connected") {
+        sendDOMElementsRPC({ room, forceRefresh: true });
+      }
+    };
+
+    window.addEventListener("force-dom-sync", handleForceDomSync);
+    return () => {
+      window.removeEventListener("force-dom-sync", handleForceDomSync);
+    };
+  }, [room, popupOpen]);
 }
 

@@ -547,6 +547,19 @@ function buildHostShellHtml(
         } catch (e) {}
       };
 
+      window.__niceoneCloseCart = function () {
+        try {
+          if (frame && frame.contentWindow) {
+            if (typeof frame.contentWindow.__niceoneCloseCart === "function") {
+              frame.contentWindow.__niceoneCloseCart();
+            } else {
+              frame.contentWindow.postMessage({ type: "niceone-close-cart" }, "*");
+            }
+          }
+        } catch (e) {}
+        return true;
+      };
+
       window.addEventListener("message", function (event) {
         if (!event.data || !event.data.type) return;
 
@@ -889,9 +902,36 @@ function transformNiceOneHtml(
       } catch (e) {}
     };
 
+    window.__niceoneCloseCart = function () {
+      try {
+        var popup = document.getElementById("cart-popup");
+        var isVisible = popup && window.getComputedStyle(popup).display !== "none";
+        if (popup && isVisible) {
+          var closeBtn =
+            popup.querySelector('img[src*="close-cart"]') ||
+            popup.querySelector('[aria-label="Close"]');
+          if (closeBtn && typeof closeBtn.click === "function") {
+            closeBtn.click();
+          }
+        }
+        var app = getVueApp();
+        var pinia = app && app.config && app.config.globalProperties && app.config.globalProperties.$pinia;
+        var cartStore = pinia && pinia._s && typeof pinia._s.get === "function" ? pinia._s.get("cart") : null;
+        if (cartStore && cartStore.showCart) {
+          cartStore.showCart = false;
+        }
+        setTimeout(notifyParent, 150);
+        setTimeout(notifyParent, 450);
+      } catch (e) {}
+      return true;
+    };
+
     window.addEventListener("message", function (ev) {
       if (ev.data && ev.data.type === "niceone-refresh-store") {
         window.__niceoneRefreshStore();
+      }
+      if (ev.data && ev.data.type === "niceone-close-cart") {
+        window.__niceoneCloseCart();
       }
     });
 

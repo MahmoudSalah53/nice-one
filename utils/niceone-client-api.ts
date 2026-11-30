@@ -356,6 +356,9 @@ interface VueAppLike {
       $router?: {
         push?: (to: string) => Promise<unknown> | unknown;
       };
+      $pinia?: {
+        _s?: Map<string, Record<string, unknown>>;
+      };
     };
   };
   _context?: {
@@ -408,6 +411,45 @@ export function refreshNiceOneStore(
   } catch (err) {
     console.warn("[NiceOne Client API] Store refresh skipped:", err);
   }
+}
+
+/**
+ * Closes Nice One's bag side panel (#cart-popup) just like pressing its X button.
+ * Safe and idempotent — always returns true even when the panel is already closed.
+ */
+export function closeNiceOneCart(): boolean {
+  if (typeof document === "undefined") return true;
+  try {
+    const win = window as unknown as { __niceoneCloseCart?: () => boolean };
+    if (typeof win.__niceoneCloseCart === "function") {
+      win.__niceoneCloseCart();
+      return true;
+    }
+
+    const popup = document.getElementById("cart-popup");
+    const isVisible =
+      popup !== null && window.getComputedStyle(popup).display !== "none";
+    if (popup && isVisible) {
+      const closeBtn =
+        popup.querySelector<HTMLElement>('img[src*="close-cart"]') ||
+        popup.querySelector<HTMLElement>('[aria-label="Close"]');
+      if (closeBtn) {
+        closeBtn.click();
+      }
+    }
+
+    const pinia = getNiceOneVueApp()?.config?.globalProperties?.$pinia;
+    const cartStore =
+      pinia?._s && typeof pinia._s.get === "function"
+        ? pinia._s.get("cart")
+        : null;
+    if (cartStore && cartStore.showCart) {
+      cartStore.showCart = false;
+    }
+  } catch (err) {
+    console.warn("[NiceOne Client API] closeNiceOneCart skipped:", err);
+  }
+  return true;
 }
 
 /**

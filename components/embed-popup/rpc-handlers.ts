@@ -11,6 +11,7 @@ import {
   setPassengers,
 } from "@/utils/custom";
 import {
+  closeNiceOneCart,
   executeNiceOneRpc,
   isNiceOneHost,
   type NiceOneRpcAction,
@@ -923,6 +924,29 @@ export const rpcHandlers = {
         `${logPrefix} Error processing remove_from_favourites RPC:`,
         error,
       );
+      return createErrorResponse(
+        error instanceof Error ? error.message : String(error),
+      );
+    }
+  },
+
+  close_cart: async (data: { payload?: string | unknown }) => {
+    const logPrefix = "[CLOSE CART RPC]";
+    console.log(`${logPrefix} 🔵 close_cart RPC handler called!`, data);
+
+    try {
+      await executeAction("close_cart", {}, () => closeNiceOneCart());
+
+      // Always send a fresh dom_elements snapshot after closing (even if already closed)
+      if (typeof window !== "undefined") {
+        setTimeout(() => {
+          window.dispatchEvent(new CustomEvent("force-dom-sync"));
+        }, 380);
+      }
+
+      return createSuccessResponse({});
+    } catch (error) {
+      console.error(`${logPrefix} Error processing close_cart RPC:`, error);
       return createErrorResponse(
         error instanceof Error ? error.message : String(error),
       );

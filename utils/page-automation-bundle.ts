@@ -13,6 +13,7 @@ import serializerInstance, {
 } from "./interactiveDomSerializer";
 import SiteAutomation from "./siteAutomation";
 import {
+  closeNiceOneCart,
   executeNiceOneRpc,
   isNiceOneHost,
   refreshNiceOneStore,
@@ -90,6 +91,11 @@ async function executeAction(
         const refreshType =
           data.type === "cart" || data.type === "wishlist" ? data.type : "all";
         refreshNiceOneStore(refreshType);
+        return { success: true };
+      }
+
+      case "close_cart": {
+        closeNiceOneCart();
         return { success: true };
       }
 
@@ -560,12 +566,16 @@ function createIframeEmbed(): void {
             lastDOMSnapshot = domData;
             sendDOMToIframe(domData);
           }, 450);
-          if (action === "navigate" || action === "click_button") {
+          if (
+            action === "navigate" ||
+            action === "click_button" ||
+            action === "close_cart"
+          ) {
             setTimeout(() => {
               const domData = collectDOM();
               lastDOMSnapshot = domData;
               sendDOMToIframe(domData);
-            }, 1400);
+            }, action === "close_cart" ? 950 : 1400);
           }
         })
         .catch((err) => {

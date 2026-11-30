@@ -552,7 +552,15 @@ class InteractiveDomSerializer implements InteractiveDomSerializerInterface {
   private _getAriaLabel(el: HTMLElement): string | null {
     if (!el || el.nodeType !== 1) return null;
     const ariaLabel = el.getAttribute("aria-label");
-    return ariaLabel && ariaLabel.trim() ? ariaLabel.trim() : null;
+    if (ariaLabel && ariaLabel.trim()) return ariaLabel.trim();
+    if (
+      el.tagName?.toLowerCase() === "img" &&
+      (el.getAttribute("src") || "").includes("close-cart")
+    ) {
+      el.setAttribute("aria-label", "Close");
+      return "Close";
+    }
+    return null;
   }
 
   // --------------------------------------------------------------------------
