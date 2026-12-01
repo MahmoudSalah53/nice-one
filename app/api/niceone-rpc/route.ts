@@ -16,7 +16,6 @@ function detectLang(url?: string | null, referer?: string | null): "ar" | "en" {
 function buildUpstreamHeaders(
   sessionData: NiceOneSessionData,
   lang: "ar" | "en",
-  userAgent?: string | null,
 ): Record<string, string> {
   const headers: Record<string, string> = {
     Origin: "https://niceonesa.com",
@@ -59,7 +58,7 @@ async function fetchNiceOneApi(
   let sessionData = await getNiceOneSession(false, options.incomingCookie);
 
   const doRequest = async (sData: NiceOneSessionData) => {
-    const headers = buildUpstreamHeaders(sData, options.lang, options.userAgent);
+    const headers = buildUpstreamHeaders(sData, options.lang);
     return saudiFetch(url, {
       method,
       headers,
