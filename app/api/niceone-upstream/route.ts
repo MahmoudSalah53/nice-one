@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { getNiceOneSession } from "@/lib/niceone-proxy";
+import { saudiFetch } from "@/lib/saudi-fetch";
 
+export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const ALLOWED_HOSTS = new Set([
@@ -80,7 +82,7 @@ async function handleProxy(request: Request): Promise<Response> {
       if (val) headers[h] = val;
     }
 
-    return fetch(targetUrl.toString(), {
+    return saudiFetch(targetUrl.toString(), {
       method,
       headers,
       body: bodyBuffer && bodyBuffer.byteLength > 0 ? bodyBuffer : undefined,
@@ -130,7 +132,7 @@ async function handleProxy(request: Request): Promise<Response> {
         if (val) retryHeaders[h] = val;
       }
 
-      upstreamRes = await fetch(targetUrl.toString(), {
+      upstreamRes = await saudiFetch(targetUrl.toString(), {
         method,
         headers: retryHeaders,
         body: bodyBuffer && bodyBuffer.byteLength > 0 ? bodyBuffer : undefined,

@@ -1,19 +1,15 @@
 import type { NextConfig } from "next";
 
-const NICEONE_ORIGIN = "https://niceonesa.com";
 const NICEONE_CDN = "https://cdn.niceonesa.com";
 
 const nextConfig: NextConfig = {
   /* config options here */
   devIndicators: false,
+  serverExternalPackages: ["ssh2"],
   async rewrites() {
     return {
       beforeFiles: [],
       afterFiles: [
-        {
-          source: "/_ipx/:path*",
-          destination: `${NICEONE_ORIGIN}/_ipx/:path*`,
-        },
         {
           source: "/web/:path*",
           destination: `${NICEONE_CDN}/web/:path*`,
@@ -23,20 +19,8 @@ const nextConfig: NextConfig = {
           destination: `${NICEONE_CDN}/web/assets_v2/_nuxt/:path*`,
         },
         {
-          source: "/image/:path*",
-          destination: `${NICEONE_ORIGIN}/image/:path*`,
-        },
-        {
           source: "/images/:path*",
           destination: `${NICEONE_CDN}/web/assets_v2/images/:path*`,
-        },
-        {
-          source: "/api/:path*",
-          destination: `${NICEONE_ORIGIN}/api/:path*`,
-        },
-        {
-          source: "/manifest.webmanifest",
-          destination: `${NICEONE_ORIGIN}/manifest.webmanifest`,
         },
       ],
       fallback: [],

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { saudiFetch } from "@/lib/saudi-fetch";
 
 const NICEONE_UPSTREAM = "https://niceonesa.com";
 
@@ -39,7 +40,7 @@ export async function getNiceOneSession(
   }
 
   try {
-    const res = await fetch(`${NICEONE_UPSTREAM}/api/session`, {
+    const res = await saudiFetch(`${NICEONE_UPSTREAM}/api/session`, {
       headers: {
         "User-Agent":
           "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
@@ -619,10 +620,14 @@ function transformNiceOneHtml(
 ): string {
   let output = html;
 
-  // Rewrite anchor/link hrefs pointing to niceonesa.com to same-origin relative paths
+  // Rewrite anchor/link hrefs and media srcs pointing to niceonesa.com to same-origin relative paths
   output = output.replace(
     /href=(["'])https?:\/\/(?:www\.)?niceonesa\.com(\/[^"']*)?\1/gi,
     (_match, quote, path) => `href=${quote}${path || `/${locale}`}${quote}`,
+  );
+  output = output.replace(
+    /src=(["'])https?:\/\/(?:www\.)?niceonesa\.com(\/[^"']*)?\1/gi,
+    (_match, quote, path) => `src=${quote}${path || "/"}${quote}`,
   );
 
   // Rewrite Nuxt i18n baseUrl so the AR/EN language switcher navigates same-origin inside the proxy frame
@@ -662,18 +667,28 @@ function transformNiceOneHtml(
       }
     } catch (e) {}
 
-    // 3. Intercept XMLHttpRequest and fetch to route Nice One API calls through local proxy (avoiding CORS)
+    // 3. Intercept XMLHttpRequest and fetch to route Nice One API calls through local proxy (avoiding CORS & geo-blocks)
     function rewriteApiUrl(rawUrl) {
       if (typeof rawUrl !== "string") return rawUrl;
-      if (rawUrl.startsWith("https://niceonesa.com/api/session")) {
+      if (
+        rawUrl.startsWith("https://niceonesa.com/api/session") ||
+        rawUrl.startsWith("https://www.niceonesa.com/api/session")
+      ) {
         return "/api/session";
       }
       if (
         rawUrl.startsWith("https://api.niceonesa.com") ||
         rawUrl.startsWith("https://notification-center.niceonesa.com") ||
-        rawUrl.startsWith("https://niceonesa.com/api/")
+        rawUrl.startsWith("https://niceonesa.com/api/") ||
+        rawUrl.startsWith("https://www.niceonesa.com/api/")
       ) {
         return "/api/niceone-upstream?url=" + encodeURIComponent(rawUrl);
+      }
+      if (rawUrl.startsWith("https://niceonesa.com/")) {
+        return rawUrl.slice("https://niceonesa.com".length);
+      }
+      if (rawUrl.startsWith("https://www.niceonesa.com/")) {
+        return rawUrl.slice("https://www.niceonesa.com".length);
       }
       return rawUrl;
     }
@@ -1072,7 +1087,7 @@ export async function handleNiceOneProxyRequest(
   try {
     const [sessionData, upstreamRes] = await Promise.all([
       getNiceOneSession(false, incomingCookie),
-      fetch(upstreamUrl, {
+      saudiFetch(upstreamUrl, {
         method: request.method,
         headers: {
           "User-Agent":

@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { getNiceOneSession, NiceOneSessionData } from "@/lib/niceone-proxy";
+import { saudiFetch } from "@/lib/saudi-fetch";
 
+export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const NICEONE_API_BASE = "https://api.niceonesa.com";
@@ -59,7 +61,7 @@ async function fetchNiceOneApi(
 
   const doRequest = async (sData: NiceOneSessionData) => {
     const headers = buildUpstreamHeaders(sData, options.lang, options.userAgent);
-    return fetch(url, {
+    return saudiFetch(url, {
       method,
       headers,
       body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
