@@ -43,7 +43,6 @@ async function handleProxy(request: Request): Promise<Response> {
       Origin: "https://niceonesa.com",
       Referer: "https://niceonesa.com/",
       "User-Agent":
-        request.headers.get("user-agent") ||
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
       Accept: request.headers.get("accept") || "application/json, text/plain, */*",
       platform: request.headers.get("platform") || "web",
@@ -103,7 +102,6 @@ async function handleProxy(request: Request): Promise<Response> {
         Origin: "https://niceonesa.com",
         Referer: "https://niceonesa.com/",
         "User-Agent":
-          request.headers.get("user-agent") ||
           "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
         Accept: request.headers.get("accept") || "application/json, text/plain, */*",
         platform: request.headers.get("platform") || "web",

@@ -1,7 +1,19 @@
 import { NextResponse } from "next/server";
-import { saudiFetch } from "@/lib/saudi-fetch";
+import { sanitizeNiceOneCookie, saudiFetch } from "@/lib/saudi-fetch";
 
 const NICEONE_UPSTREAM = "https://niceonesa.com";
+const DEFAULT_CHROME_UA =
+  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+const DEFAULT_MOBILE_CHROME_UA =
+  "Mozilla/5.0 (iPhone; CPU iPhone OS 17_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.6 Mobile/15E148 Safari/604.1";
+
+function getUpstreamUserAgent(incomingUa?: string | null): string {
+  if (!incomingUa) return DEFAULT_CHROME_UA;
+  if (/mobile|android|iphone|ipad/i.test(incomingUa)) {
+    return DEFAULT_MOBILE_CHROME_UA;
+  }
+  return DEFAULT_CHROME_UA;
+}
 
 export interface NiceOneSessionData {
   session: string;
@@ -40,12 +52,12 @@ export async function getNiceOneSession(
   }
 
   try {
+    const cleanCookie = sanitizeNiceOneCookie(incomingCookieHeader);
     const res = await saudiFetch(`${NICEONE_UPSTREAM}/api/session`, {
       headers: {
-        "User-Agent":
-          "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+        "User-Agent": DEFAULT_CHROME_UA,
         Accept: "application/json, text/plain, */*",
-        ...(incomingCookieHeader ? { Cookie: incomingCookieHeader } : {}),
+        ...(cleanCookie ? { Cookie: cleanCookie } : {}),
       },
       cache: "no-store",
     });
@@ -620,6 +632,18 @@ function transformNiceOneHtml(
 ): string {
   let output = html;
 
+  // Rewrite Nice One CDN /web/ URLs to same-origin /web/ (proxied via next.config.ts)
+  // because cdn.niceonesa.com sets Vary: Origin without ACAO for non-niceonesa.com origins,
+  // which blocks ES module scripts (<script type="module">) and Nuxt dynamic imports via CORS.
+  output = output.replace(
+    /https?:\/\/cdn\.niceonesa\.com\/web\//gi,
+    "/web/",
+  );
+  output = output.replace(
+    /https?:\\\/\\\/cdn\.niceonesa\.com\\\/web\\\//gi,
+    "\\/web\\/",
+  );
+
   // Rewrite anchor/link hrefs and media srcs pointing to niceonesa.com to same-origin relative paths
   output = output.replace(
     /href=(["'])https?:\/\/(?:www\.)?niceonesa\.com(\/[^"']*)?\1/gi,
@@ -683,6 +707,9 @@ function transformNiceOneHtml(
         rawUrl.startsWith("https://www.niceonesa.com/api/")
       ) {
         return "/api/niceone-upstream?url=" + encodeURIComponent(rawUrl);
+      }
+      if (rawUrl.startsWith("https://cdn.niceonesa.com/web/")) {
+        return rawUrl.slice("https://cdn.niceonesa.com".length);
       }
       if (rawUrl.startsWith("https://niceonesa.com/")) {
         return rawUrl.slice("https://niceonesa.com".length);
@@ -1082,28 +1109,33 @@ export async function handleNiceOneProxyRequest(
 
   // Inside iframe: fetch session & live page from niceonesa.com in parallel
   const incomingCookie = request.headers.get("cookie");
+  const cleanCookie = sanitizeNiceOneCookie(incomingCookie);
+  const incomingUa = request.headers.get("user-agent");
   const upstreamUrl = `${NICEONE_UPSTREAM}${localPath}${cleanSearch}`;
 
   try {
     const [sessionData, upstreamRes] = await Promise.all([
-      getNiceOneSession(false, incomingCookie),
+      getNiceOneSession(false, cleanCookie),
       saudiFetch(upstreamUrl, {
         method: request.method,
         headers: {
-          "User-Agent":
-            request.headers.get("user-agent") ||
-            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+          "User-Agent": getUpstreamUserAgent(incomingUa),
           Accept:
             "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
           "Accept-Language":
             locale === "ar" ? "ar,en-US;q=0.9,en;q=0.8" : "en-US,en;q=0.9,ar;q=0.8",
-          ...(incomingCookie ? { Cookie: incomingCookie } : {}),
+          ...(cleanCookie ? { Cookie: cleanCookie } : {}),
         },
         cache: "no-store",
       }),
     ]);
 
     const rawHtml = await upstreamRes.text();
+    if (upstreamRes.status >= 400) {
+      console.warn(
+        `[Nice One Proxy] Upstream HTTP ${upstreamRes.status} for ${upstreamUrl} (incomingUA=${(incomingUa || "").slice(0, 80)}, server=${upstreamRes.headers.get("server") || "unknown"}, body=${rawHtml.slice(0, 140).replace(/\s+/g, " ")})`,
+      );
+    }
     const transformedHtml = transformNiceOneHtml(rawHtml, locale, sessionData);
 
     const responseHeaders = new Headers({

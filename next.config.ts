@@ -16,11 +16,11 @@ const nextConfig: NextConfig = {
         },
         {
           source: "/_nuxt/:path*",
-          destination: `${NICEONE_CDN}/web/assets_v2/_nuxt/:path*`,
+          destination: `${NICEONE_CDN}/web/assets_v3/_nuxt/:path*`,
         },
         {
           source: "/images/:path*",
-          destination: `${NICEONE_CDN}/web/assets_v2/images/:path*`,
+          destination: `${NICEONE_CDN}/web/assets_v3/images/:path*`,
         },
       ],
       fallback: [],

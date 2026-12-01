@@ -10,6 +10,58 @@ const DEFAULT_SSH_USER = "ai";
 const DEFAULT_TIMEOUT_MS = 25_000;
 const MAX_REDIRECTS = 5;
 
+const ALLOWED_NICEONE_COOKIE_NAMES = new Set([
+  "_session",
+  "_verify_token",
+  "_offer_tab",
+  "_hide_smart_banner",
+  "PHPSESSID",
+  "language",
+  "currency",
+  "i18n_redirected",
+  "locale",
+  "_locale",
+  "_lang",
+  "_currency",
+  "_country",
+  "country",
+  "zone_id",
+  "store_id",
+  "city_id",
+  "auth_token",
+  "refresh_token",
+  "customer_token",
+  "user_token",
+  "_token",
+  "token",
+]);
+
+/**
+ * Only forward genuine Nice One cookies upstream.
+ * Forwarding unrelated localhost/analytics cookies (e.g. PostHog JSON cookies
+ * containing localhost URLs) triggers AWS WAF (awselb/2.0) HTTP 403 Forbidden.
+ */
+export function sanitizeNiceOneCookie(
+  cookieHeader?: string | null,
+): string | undefined {
+  if (!cookieHeader) return undefined;
+  const kept = cookieHeader
+    .split(";")
+    .map((part) => part.trim())
+    .filter((part) => {
+      if (!part) return false;
+      const eqIdx = part.indexOf("=");
+      const name = (eqIdx >= 0 ? part.slice(0, eqIdx) : part).trim();
+      if (!name) return false;
+      return (
+        ALLOWED_NICEONE_COOKIE_NAMES.has(name) ||
+        name.startsWith("niceone_") ||
+        name.startsWith("oc_")
+      );
+    });
+  return kept.length > 0 ? kept.join("; ") : undefined;
+}
+
 interface SshTunnelConfig {
   host: string;
   port: number;
@@ -376,6 +428,11 @@ async function requestOnceViaSsh(
 
           const status = res.statusCode || 502;
           const statusText = res.statusMessage || "";
+          if (status >= 400) {
+            console.warn(
+              `[Saudi SSH Tunnel] Upstream HTTP ${status} for ${method} ${url.origin}${url.pathname} (server=${String(res.headers["server"] || "-")})`,
+            );
+          }
           const rawBuf = Buffer.concat(chunks);
           const contentEncoding =
             typeof res.headers["content-encoding"] === "string"
@@ -535,7 +592,6 @@ export async function proxyNiceOnePathViaSaudi(
 
   const headers: Record<string, string> = {
     "User-Agent":
-      request.headers.get("user-agent") ||
       "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
     Accept: request.headers.get("accept") || "*/*",
     Referer: "https://niceonesa.com/",
@@ -557,7 +613,10 @@ export async function proxyNiceOnePathViaSaudi(
     "versionnumber",
     "web-layout",
   ]) {
-    const val = request.headers.get(h);
+    let val: string | null | undefined = request.headers.get(h);
+    if (val && h === "cookie") {
+      val = sanitizeNiceOneCookie(val);
+    }
     if (val) headers[h] = val;
   }
 
